@@ -1,0 +1,689 @@
+#!/bin/bash
+
+# nadaljevanje naloge N02 in N03
+# gostitelj je Ubuntu (v VirtualBoxu), gost je Docker vsebnik z Alpine Linuxom
+# iz Ubuntuja se z OpenSSH odjemalcem in ključem povežem v vsebnik
+
+mkdir -p ~/n04
+cd ~/n04
+
+cat > n04.cpp <<'EOF'
+#include <iostream>
+#include <fstream>
+#include <mpi.h>
+#include <ctime>
+#include <cstdlib>
+#include <unistd.h>
+#include <vector>
+#include <string>
+#include <cstdio> // popen, fgets, pclose
+using namespace std;
+
+// Vir: Cloud Computing Deployment and Management, A. Zamuda
+// Dostopano: 30.11.2026.
+
+// deljeni podatki za vse igralce, dimenzije polja in podatki o plovilih
+#define AREA_SIZE_X 20
+#define AREA_SIZE_Y 20
+#define NUM_SHIP_TYPES 5 // Carrier, Battleship, Cruiser, Submarine, Destroyer
+
+// tag sporočila, vsebina in end flag
+const int TAG_DATA = 1;
+const int TAG_END = 2;
+
+// vsi procesi: sodnik + igralci
+int numOfNodes;
+
+// samo igralci
+int numPlayers;
+
+// podatki za igralce
+int sharedMapOfHits[AREA_SIZE_Y * AREA_SIZE_X];
+int gameMove[2];
+
+// podatki za sodnika
+int shipsMap[AREA_SIZE_Y][AREA_SIZE_X];
+int privateMapOfHitsAndAttacks[AREA_SIZE_Y][AREA_SIZE_X];
+
+// podatki o plovilih
+int shipsCountPerType[NUM_SHIP_TYPES] = {2, 2, 2, 2, 2};
+int shipsSizesPerType[NUM_SHIP_TYPES] = {5, 4, 3, 2, 1};
+
+// pomiki za 4 sosede: desno, levo, dol, gor
+int dx[4] = {1, -1, 0, 0};
+int dy[4] = {0, 0, 1, -1};
+
+// lasten model iz Modelfile (gemma3:270m z omejitvami), mora biti enak kot v Dockerfile (ollama create)
+const string OLLAMA_MODEL = "battleship";
+
+// ali je polje (x, y) na igralnem polju in še neodigrano
+bool isValidMove(int x, int y) {
+    if (x < 0 || x >= AREA_SIZE_X || y < 0 || y >= AREA_SIZE_Y) {
+        return false;
+    }
+    return sharedMapOfHits[y * AREA_SIZE_X + x] == -1;
+}
+
+void generateNewBattleshipGameScenario() {
+    // inicijalizacija - zacetne vrednosti
+    for (int i = 0; i < AREA_SIZE_Y; i++) {
+        for (int j = 0; j < AREA_SIZE_X; j++) {
+            sharedMapOfHits[i * AREA_SIZE_X + j] = -1;
+            shipsMap[i][j] = -1;
+            privateMapOfHitsAndAttacks[i][j] = -1;
+        }
+    }
+
+    // vsaka ladja dobi svojo številko
+    int shipId = 1;
+
+    // za vsaki tip plovila in vsako plovilo tega tipa
+    for (int typeIdx = 0; typeIdx < NUM_SHIP_TYPES; typeIdx++) {
+        for (int shipIdx = 0; shipIdx < shipsCountPerType[typeIdx]; shipIdx++) {
+            while (1) {
+                int randX = rand() % AREA_SIZE_X;
+                int randY = rand() % AREA_SIZE_Y;
+                // 0 -> x - vodoravno, 1 -> y - navpično/uspravno
+                bool direction = rand() % 2 == 0;
+
+                bool isEmptyArea = true;
+
+                for (int border = -1; border <= 1; border++) {
+                    // border je kot padding, -1, 0, 1
+                    // plovilo se nikoli ne dotakne roba
+                    for (int i = -1; i < shipsSizesPerType[typeIdx] + 1; i++) {
+                        int x = !direction ? randX + i : randX + border;
+                        int y = direction ? randY + i : randY + border;
+
+                        // van mape ali več obstaja plovilo
+                        if (x < 0 || x >= AREA_SIZE_X || y < 0 || y >= AREA_SIZE_Y || shipsMap[y][x] > 0) {
+                            isEmptyArea = false;
+                            border = 2; // da bomo izstopili iz zunanje zanke
+                            break;
+                        }
+                    }
+                }
+
+                // lahko postavimo plovila v mapo
+                if (isEmptyArea) {
+                    for (int i = 0; i < shipsSizesPerType[typeIdx]; i++) {
+                        int x = !direction ? randX + i : randX;
+                        int y = direction ? randY + i : randY;
+                        shipsMap[y][x] = shipId; // ni več 1 + typeIdx ampak lastni id plovila
+                    }
+                    // naslednje plovilo dobi novo številko
+                    shipId++;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// ali je plovilo s to številko potopljeno
+// plovilo je potopljeno če so vsa njegova polja zadeta
+bool isShipSunk(int shipId) {
+    for (int i = 0; i < AREA_SIZE_Y; i++) {
+        for (int j = 0; j < AREA_SIZE_X; j++) {
+            // če obstaja nezadeto polje, ni potopljeno plovilo
+            if (shipsMap[i][j] == shipId && privateMapOfHitsAndAttacks[i][j] == -1) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// sodnik zapiše trenutno stanje igre v index.html za spletni prikaz
+void publishGameAsHTML(bool isGameOver) {
+    int scoresForPlayers[numPlayers];
+
+    for (int i = 0; i < numPlayers; i++) {
+        scoresForPlayers[i] = 0;
+    }
+
+    // preštejemo zadetke za vsakega igralca
+    for (int i = 0; i < AREA_SIZE_Y; i++) {
+        for (int j = 0; j < AREA_SIZE_X; j++) {
+            if (shipsMap[i][j] > 0 && privateMapOfHitsAndAttacks[i][j] > 0) {
+                scoresForPlayers[privateMapOfHitsAndAttacks[i][j] - 1]++;
+            }
+        }
+    }
+
+    // statična spremenljivka je lokalna, vidi jo samo ta funkcija,
+    // vendar si zapomni vrednost med klici, kot globalna
+    static int numMoves = 0;
+    numMoves++;
+
+    ofstream f("/home/jelena/www/index.html");
+
+    // glava HTML
+    // stran se sama osveži vsako sekundo
+    // https://www.w3schools.com/tags/att_meta_http_equiv.asp
+    f << "<html><head>" << endl;
+    f << "<meta http-equiv=\"refresh\" content=\"1\">" << endl;
+    f << "<title>Battleship MPI</title>" << endl;
+    f << "</head><body>" << endl;
+
+    f << "<h1>Battleship MPI</h1>" << endl;
+    f << "<p>Poteza: " << numMoves << "</p>" << endl;
+
+    // tabela polja
+    f << "<table border=\"1\" cellspacing=\"0\">" << endl;
+    for (int y = 0; y < AREA_SIZE_Y; y++) {
+        f << "<tr>";
+        for (int x = 0; x < AREA_SIZE_X; x++) {
+            int hit = sharedMapOfHits[y * AREA_SIZE_X + x];
+
+            if (hit == -1 && shipsMap[y][x] > 0) {
+                // plovilo, ki še ni zadeta
+                f << "<td width=\"25\" height=\"25\" bgcolor=\"lightgray\"></td>";
+            } else if (hit == -1) {
+                // neodigrano, prazno, ni plovila
+                f << "<td width=\"25\" height=\"25\" bgcolor=\"white\"></td>";
+            } else if (hit == 0) {
+                // zgrešeno
+                f << "<td width=\"25\" height=\"25\" bgcolor=\"lightblue\">o</td>";
+            } else {
+                // zadetek, izpišemo številko igralca
+                if (isShipSunk(shipsMap[y][x])) {
+                    // če so zadeta vsa polja tega plovila je potopljeno - črno
+                    f << "<td width=\"25\" height=\"25\" bgcolor=\"black\" style=\"color:white\">" << hit << "</td>";
+                } else {
+                    // plovilo samo zadeto - rdeče
+                    f << "<td width=\"25\" height=\"25\" bgcolor=\"red\">" << hit << "</td>";
+                }
+            }
+        }
+        f << "</tr>" << endl;
+    }
+    f << "</table>" << endl;
+
+    // rezultati igralcev
+    f << "<h2>Rezultati</h2><ul>" << endl;
+    for (int i = 0; i < numPlayers; i++) {
+        f << "<li>Igralec " << i + 1 << ": " << scoresForPlayers[i] << " zadetkov</li>" << endl;
+    }
+    f << "</ul>" << endl;
+
+    // zmagovalec - igralec z največ zadetki
+    if (isGameOver) {
+        int winner = 0;
+        for (int i = 1; i < numPlayers; i++) {
+            if (scoresForPlayers[i] > scoresForPlayers[winner]) {
+                winner = i;
+            }
+        }
+        f << "<h2>Zmagovalec: igralec " << winner + 1 << "</h2>" << endl;
+    }
+
+    f << "</body></html>" << endl;
+
+    f.close();
+}
+
+// vodenje stanja igre in preverjanje ali se je igra zakljucila
+bool applyGameMoveAndCheckGameOver(int x, int y, int player) {
+    // zapišemo igralca ki je igral če noben prej ni
+    // privatna mapa sodnika
+    if (privateMapOfHitsAndAttacks[y][x] == -1) {
+        privateMapOfHitsAndAttacks[y][x] = 1 + player;
+    }
+
+    // javna mapa ki jo bodo videli igralci
+    // na tej poziciji plovilo? če je, zadetek - vpiši igralca, sicer je zgrešeno
+    if (sharedMapOfHits[y * AREA_SIZE_X + x] == -1) {
+        sharedMapOfHits[y * AREA_SIZE_X + x] = shipsMap[y][x] > 0 ? 1 + player : 0;
+    }
+
+    bool isGameOver = true;
+
+    for (int i = 0; i < AREA_SIZE_Y; i++) {
+        for (int j = 0; j < AREA_SIZE_X; j++) {
+            // plovilo obstaja vendar ga še nihče ni zadel - igra ni gotova
+            if (shipsMap[i][j] > 0 && privateMapOfHitsAndAttacks[i][j] == -1) {
+                isGameOver = false;
+            }
+        }
+    }
+
+    publishGameAsHTML(isGameOver);
+
+    return isGameOver;
+}
+
+// zeljen rezultat {"x": 3, "y": 7}
+string askOllama(const string &prompt) {
+    // timeout 30: če model ne odgovori v 30 s, ukaz prekinemo
+    string command = "timeout 30 ollama run " + OLLAMA_MODEL + " '" + prompt + "'";
+
+    string response = "";
+
+    // popen zažene ukaz, iz pipe beremo njegov izpis kot iz datoteke
+    FILE *pipe = popen(command.c_str(), "r");
+    if (pipe == NULL) {
+        return response;
+    }
+
+    char buffer[256];
+    while (fgets(buffer, sizeof(buffer), pipe) != NULL) {
+        response += buffer;
+    }
+
+    pclose(pipe);
+    return response;
+}
+
+// iz JSON odgovora prebere število {"key":value}
+int readJsonInt(const string &response, const string &key) {
+    // pozicija kje se zacne "x"
+    size_t pos = response.find("\"" + key + "\"");
+    if (pos == string::npos) return -1;
+
+    // "x":value
+    pos = response.find(':', pos);
+    if (pos == string::npos) return -1;
+
+    // response.c_str() zacetek stringa
+    // pos pozicija dvopicja + 1 - pozicija value
+    return atoi(response.c_str() + pos + 1);
+}
+
+// Open MPI se v C++ uporablja s C funkcijami
+void rank0() {
+    srand(time(0));
+
+    MPI_Status status;
+
+    generateNewBattleshipGameScenario();
+
+    while (1) {
+        for (int player = 0; player < numPlayers; player++) {
+            // MPI_ANY_TAG - sprejmemo katerikoli tag, ki ga nato preverimo v status
+            // https://rookiehpc.org/mpi/docs/mpi_any_tag/index.html
+
+            // https://mpitutorial.com/tutorials/mpi-send-and-receive/
+            // podatki, število elementov, tip, cilj, tag, komunikator
+            // pošljemo porazdeljeno stanje igralcu
+            MPI_Send(sharedMapOfHits, AREA_SIZE_Y * AREA_SIZE_X, MPI_INT, 1 + player, TAG_DATA, MPI_COMM_WORLD);
+
+            // sodnik čaka na potezo, igralec lahko nekaj sekund sprašuje Ollamo,
+            // zato ne čakamo aktivno (100 % CPU), ampak preverjamo in vmes spimo 10 ms
+            int moveArrived = 0;
+            while (!moveArrived) {
+                MPI_Iprobe(1 + player, MPI_ANY_TAG, MPI_COMM_WORLD, &moveArrived, &status);
+                if (!moveArrived) {
+                    usleep(10000);
+                }
+            }
+
+            // podatki, število elementov, tip, vir, tag, komunikator, status
+            // primimo potez igralca
+            MPI_Recv(gameMove, 2, MPI_INT, 1 + player, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
+
+            bool isGameOver = applyGameMoveAndCheckGameOver(gameMove[1], gameMove[0], player);
+            int hitResult = sharedMapOfHits[gameMove[0] * AREA_SIZE_X + gameMove[1]];
+            MPI_Send(&hitResult, 1, MPI_INT, 1 + player, TAG_DATA, MPI_COMM_WORLD);
+
+            if (isGameOver) {
+                int endOfGame = 0;
+                for (int playerLocal = 0; playerLocal < numPlayers; playerLocal++) {
+                    MPI_Send(&endOfGame, 1, MPI_INT, 1 + playerLocal, TAG_END,
+                             MPI_COMM_WORLD);
+                }
+                return;
+            }
+
+            sleep(1);
+        }
+    }
+}
+
+void rankN(int rank) {
+    srand(time(0) + rank);
+
+    MPI_Status status;
+    while (1) {
+        // igralec čaka na svoje stanje, MPI_Recv bi aktivno čakal (100 % CPU),
+        // zato z MPI_Iprobe preverimo ali je sporočilo prispelo, sicer spimo 10 ms
+        int messageArrived = 0;
+        while (!messageArrived) {
+            // https://www.open-mpi.org/doc/v4.1/man3/MPI_Iprobe.3.php
+            // neblokirajoca
+            MPI_Iprobe(0, MPI_ANY_TAG, MPI_COMM_WORLD, &messageArrived, &status);
+            if (!messageArrived) {
+                usleep(10000);
+            }
+        }
+
+        MPI_Recv(sharedMapOfHits, AREA_SIZE_X * AREA_SIZE_Y, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
+
+        // tag pove, ali je to podatak ali konec
+        if (status.MPI_TAG == TAG_END) return;
+
+        // zadetki, ki imajo še vsaj enega prostega soseda
+        vector<pair<int, int> > hits;
+        for (int y = 0; y < AREA_SIZE_Y; y++) {
+            for (int x = 0; x < AREA_SIZE_X; x++) {
+                if (sharedMapOfHits[y * AREA_SIZE_X + x] > 0) {
+                    bool hasFreeNeighbour = false;
+
+                    for (int k = 0; k < 4; k++) {
+                        if (isValidMove(x + dx[k], y + dy[k])) {
+                            hasFreeNeighbour = true;
+                        }
+                    }
+
+                    if (hasFreeNeighbour) {
+                        hits.push_back(make_pair(x, y));
+                    }
+                }
+            }
+        }
+
+        bool found = false;
+
+        // ollamu vprašamo če obstajajo zadetki s prostimi sosedi
+        if (!hits.empty()) {
+            // prompt
+            string prompt = "You are playing Battleship on a 20x20 grid.\n";
+            prompt += "x is the column (0-19), y is the row (0-19).\n";
+
+            prompt += "Hits so far: ";
+            for (int i = 0; i < hits.size(); i++) {
+                prompt += "(" + to_string(hits[i].first) + "," + to_string(hits[i].second) + ") ";
+            }
+            prompt += "\n";
+
+            prompt += "Ships are straight lines. If two hits are next to each other, continue in that direction.\n";
+            prompt += "Shoot a cell next to a hit (left, right, up or down).\n";
+            prompt += "Do not choose a cell from Hits so far, those cells are already shot.\n";
+            prompt += "Answer only with JSON: {\"x\": number, \"y\": number}\n";
+
+            // en poskus z Ollamo; če odgovor ni veljaven, uporabimo rezervo (rand)
+            string response = askOllama(prompt);
+
+            int x = readJsonInt(response, "x");
+            int y = readJsonInt(response, "y");
+
+            if (isValidMove(x, y)) {
+                gameMove[0] = y;
+                gameMove[1] = x;
+                found = true;
+            }
+        }
+
+        if (!found) {
+            // rezerva za ollamu
+            do {
+                gameMove[0] = rand() % AREA_SIZE_Y;
+                gameMove[1] = rand() % AREA_SIZE_X;
+            } while (!isValidMove(gameMove[1], gameMove[0]));
+        }
+
+        MPI_Send(gameMove, 2, MPI_INT, 0, TAG_DATA, MPI_COMM_WORLD);
+
+        int result;
+        MPI_Recv(&result, 1, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
+        cout << "igralec " << rank << " [" << (found ? "LLM" : "rand") << "]: ("
+                << gameMove[1] << ", " << gameMove[0] << ") "
+                << (result > 0 ? "zadetek" : "zgrešeno") << endl;
+    }
+}
+
+int main(int argc, char *argv[]) {
+    int rank;
+
+    MPI_Init(&argc, &argv);
+    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
+    // https://docs.open-mpi.org/en/main/man-openmpi/man3/MPI_Comm_size.3.html
+    MPI_Comm_size(MPI_COMM_WORLD, &numOfNodes);
+
+    numPlayers = numOfNodes - 1;
+
+    // ime računalnika na katerem teče ta rank
+    char processorName[MPI_MAX_PROCESSOR_NAME];
+    int nameLength;
+    // https://docs.open-mpi.org/en/main/man-openmpi/man3/MPI_Get_processor_name.3.html
+    MPI_Get_processor_name(processorName, &nameLength);
+
+    cout << "rank " << rank << " of " << numOfNodes << " running on " << processorName << endl;
+
+    // izvedla in while (1) bi tekel v neskončnost
+    if (numOfNodes == 1) {
+        cout << "Cannot be run by host node only" << endl;
+        MPI_Finalize();
+        return 1;
+    }
+
+    if (!rank) {
+        rank0();
+    } else {
+        rankN(rank);
+    }
+
+    MPI_Finalize();
+    return 0;
+}
+
+EOF
+
+zagon() {
+	# https://stackoverflow.com/a/12691027
+	# N je prvi parameter, privzeto 10
+	N=${1:-10}
+	
+	# stari ključi se izbrišejo
+	rm -f key key.pub
+	
+	# nov par ključev; -N "" brez gesla, -f key ime datoteke
+	ssh-keygen -N "" -f key
+
+	# če so vsebniki ostali od prekinjenega zagona, jih izbrišemo
+	for (( i=0; i < N; ++i ))
+	do	
+		docker rm -f "n${i}-container"
+	done
+
+	# https://docs.docker.com/reference/cli/docker/network/rm/
+	# izbrišemo staro omrežje (najprej vsebnike, ker omrežja z vsebniki Docker ne izbriše)
+	# če omrežja ni, javi napako, ki pa ni problem
+	docker network rm customNetwork
+
+# Dockerfile docs https://docs.docker.com/get-started/docker-concepts/building-images/writing-a-dockerfile/
+cat > Dockerfile <<'EOF'
+FROM alpine:latest
+
+# openssh-server: da se lahko povežemo v vsebnik
+# openssh-client: da se lahko vsebnik poveže na druge vsebnike
+# pssh: vzporedni ssh na več vsebnikov naenkrat
+# openmpi: knjižnica Open MPI in ukaz mpiexec
+# openmpi-dev: glava mpi.h (za #include <mpi.h>) in prevajalnik mpic++
+# build-base: gcc, g++, mpic++ samo pokliče g++
+# busybox-extras - httpd
+# ollama: lokalni zagon LLM/SLM modelov
+# https://pkgs.alpinelinux.org/packages za več info
+RUN apk update && apk add openssh-server openssh-client pssh openmpi openmpi-dev build-base busybox-extras ollama
+
+# ključi strežnika (host keys) dokazujejo identiteto sshd strežnika odjemalcu;
+# Alpine jih ob namestitvi ne ustvari, zato je sshd javil
+# "sshd: no hostkeys available -- exiting."
+# https://man.openbsd.org/ssh-keygen#A
+RUN ssh-keygen -A
+
+# uporabnik; -D brez gesla, adduser ga zaklene (!), zato z chpasswd -e nastavimo *
+# (brez gesla, a ne zaklenjen, da prijava s ključem deluje)
+# https://wiki.alpinelinux.org/wiki/Setting_up_a_new_user
+RUN adduser -D jelena && echo 'jelena:*' | chpasswd -e
+
+# mapa za spletno stran
+# kot public/ v PHP ali /var/www/html v Apache, browser vidi samo to mapo
+RUN mkdir -p /home/jelena/www && chown jelena:jelena /home/jelena/www
+
+# iz gemma3:270m naredimo svoj model "battleship" z omejitvami:
+# num_predict 40 - največ 40 tokenov odgovora (da model ne generira v nedogled)
+# num_thread 4 - igralci igrajo po vrsti, zato hkrati računa le en model; 4 jedra so dovolj in ne zasedejo celega VM-a
+RUN ollama serve & sleep 5 && ollama pull gemma3:270m && printf 'FROM gemma3:270m\nPARAMETER num_predict 40\nPARAMETER num_thread 4\n' > /tmp/Modelfile && ollama create battleship -f /tmp/Modelfile && kill $!
+
+# n04.cpp kodo kopiramo v docker image
+COPY n04.cpp /home/jelena/n04.cpp
+
+# prevedemo enkrat ob gradnji slike, zato ima vsak vsebnik izvršljivo datoteko
+# -o je output, ime izhodne (izvršljive) datoteke
+RUN mpic++ /home/jelena/n04.cpp -o /home/jelena/n04
+
+# javni ključ gostitelja kopiramo v authorized_keys v vsebniku
+COPY key.pub /home/jelena/.ssh/authorized_keys
+
+# zasebni ključ kopiramo zato, da se lahko vsebnik poveže na druge vsebnike
+COPY key /home/jelena/.ssh/key
+
+# ssh_config - https://man.openbsd.org/ssh_config#FILES
+# mpiexec iz n0-container sam zažene ssh na ostale vsebnike, zato mu opcij
+# (-i, -o) ne moremo podati ročno, ssh jih privzeto prebere iz ~/.ssh/config
+# polna pot, ker se RUN izvaja kot root in je ~ enak /root
+# (z ~/.ssh/config je gradnja padla, ker /root/.ssh ne obstaja)
+RUN echo "IdentityFile /home/jelena/.ssh/key" >> /home/jelena/.ssh/config
+RUN echo "StrictHostKeyChecking accept-new" >> /home/jelena/.ssh/config
+
+# COPY ustvari datoteko kot root, zato lastništvo in pravice nastavimo po COPY;
+# sshd zahteva, da .ssh in authorized_keys pripadata uporabniku
+# https://man.openbsd.org/sshd_config#StrictModes
+# https://man.openbsd.org/sshd#FILES
+RUN chown -R jelena:jelena /home/jelena/.ssh
+RUN chmod 700 /home/jelena/.ssh && chmod 600 /home/jelena/.ssh/authorized_keys && chmod 600 /home/jelena/.ssh/key && chmod 600 /home/jelena/.ssh/config
+
+EXPOSE 22
+ENTRYPOINT ["/usr/sbin/sshd", "-D"]
+EOF
+	
+	# zgradimo sliko z imenom n04 iz trenutne mape (.)
+	# https://docs.docker.com/reference/cli/docker/buildx/build/
+	docker build --network=host -t n04 .
+	
+	# https://docs.docker.com/reference/cli/docker/network/create/
+	# lastno omrežje: vsak vsebnik v njem dobi svoj IP, Docker pa v njem razrešuje
+	# tudi imena vsebnikov (n0-container, n1-container, ...), kar rabimo za mpiexec
+	# v privzetem omrežju bridge imena ne delujejo
+	docker network create -d bridge customNetwork
+	
+	# https://docs.docker.com/reference/cli/docker/container/run/
+	# zaženemo N vsebnikov v našem omrežju; samo prvi dobi -p (spletni strežnik)
+	# v imenu je zdaj - namesto _, ker je mpiexec javil napako
+	# "While trying to create a regular expression of the node names
+	# used in this application, the regex parser has detected the
+	# presence of an illegal character in the following node name:
+	# node:  n1_container:"
+
+	for (( i=0; i < N; ++i ))
+	do
+		# samo prvi vsebnik je spletni streznik
+		# -p 8080:80: vrata 8080 na gostitelju -> vrata 80 v vsebniku (httpd)
+		# https://docs.docker.com/reference/cli/docker/container/run/#publish
+		if [ $i -eq 0 ]
+		then
+			port="-p 8080:80"
+		else
+			port=""
+		fi 
+		docker run -d $port --name "n${i}-container" --network customNetwork n04
+	done
+	
+	# https://www.geeksforgeeks.org/linux-unix/array-basics-shell-scripting-set-1/
+	# shranimo IP naslove vsebnikov, da se lahko nanje povežemo z gostitelja
+	# imena vsebnikov delujejo samo znotraj Docker omrežja, ne na gostitelju
+	declare -a containersIp
+	
+	# https://docs.docker.com/reference/cli/docker/inspect/#get-an-instances-ip-address
+	for (( i=0; i < N; ++i ))
+	do
+		containersIp+=( "$(docker inspect --format='{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "n${i}-container")" )
+	done
+
+	# # z gostitelja se povežemo v vsak vsebnik:
+	# počakamo, da je sshd v vseh vsebnikih pripravljen, preden zaženemo mpiexec
+	# StrictHostKeyChecking=accept-new: nov strežnik sprejme brez vprašanja
+	# https://man.openbsd.org/ssh_config#StrictHostKeyChecking
+	# BatchMode=yes: ssh nikoli ne vpraša za geslo
+	for ip in "${containersIp[@]}"
+	do
+		# brez ssh-keygen -R sem dobila napako "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!"
+		# in "Host key verification failed." za 172.18.0.2: v known_hosts je ostal stari ključ,
+		# vsebnik pa je imel nov ključ strežnika, until se je vrtel v neskončnost (prekinila sem s Ctrl+C),
+		# "Offending ED25519 key in /home/jelena/.ssh/known_hosts:4
+		# remove with:
+		# ssh-keygen -f '/home/jelena/.ssh/known_hosts' -R '172.18.0.2'"
+		# ko sem dodala ssh-keygen -R, vse deluje
+		ssh-keygen -R "$ip"
+		until ssh -i ~/n04/key -o StrictHostKeyChecking=accept-new -o BatchMode=yes jelena@"$ip" hostname
+		do
+			sleep 1
+		done
+	done
+	
+	# busybox - alpine ima osnovne linux ukaze,
+	# httpd je v posebnem paketu v busybox-extras
+	# https://busybox.net/downloads/BusyBox.html#httpd
+	# -h home directory
+	docker exec n0-container httpd -h /home/jelena/www
+	
+	# v vsakem igralcu (n1 ... n(N-1)) zaženemo strežnik Ollama v ozadju;
+	# ukaz "ollama run" v igralcu se poveže nanj (localhost)
+	# -d: docker exec se ne čaka, ukaz teče v ozadju
+	# https://docs.docker.com/reference/cli/docker/container/exec/
+	for (( i=1; i < N; ++i ))
+	do
+		docker exec -d "n${i}-container" ollama serve
+	done
+
+	# počakamo, da se strežniki zaženejo
+	sleep 5
+
+	# seznam vsebnikov za mpiexec -H 
+	# vključimo tudi n0, ker tam teče rank 0,
+	# vsak rank teče v svojem vsebniku
+	# https://docs.open-mpi.org/en/main/launching-apps/scheduling.html
+	hosts=""
+	for (( j=0; j < N; ++j ))
+	do
+		hosts+="n${j}-container"
+		if (( j != N - 1 ))
+		then
+			hosts+=","
+		fi
+	done
+
+	# s ssh se povežemo v n0-container, ki z mpiexec zažene $N procesov,
+	# po enega v vsakem vsebniku iz $hosts; izpis vseh rankov mpiexec zbere tukaj
+	# VM je imel najprej 1 procesor in je med izvajanjem zamrznil, s 4 procesorji deluje
+	# https://docs.open-mpi.org/en/main/launching-apps/scheduling.html#scheduling-with-the-host-option
+	# https://stackoverflow.com/questions/48078889/using-mpi-with-docker-containers
+	ssh -i ~/n04/key -o StrictHostKeyChecking=accept-new -o BatchMode=yes jelena@"${containersIp[0]}" time mpiexec -n $N -H $hosts /home/jelena/n04
+
+	# https://docs.docker.com/reference/cli/docker/container/cp/
+	# index.html ki vsebuje finalno stanje/zmagovalca in tabelo
+	# kopiramo v ~/n04/, preden vsebnike izbrišemo
+	docker cp n0-container:/home/jelena/www/index.html .
+	
+	# read -p bere vrsticu ki se konča z Enter,
+	# počakamo na Enter preden vsebnike zbrišemo
+	read -p "Pause..."
+
+	# na koncu vsebnike in omrežje izbrišemo, da je naslednji zagon spet od začetka
+	for (( i=0; i < N; ++i ))
+	do	
+		docker rm -f "n${i}-container"
+	done
+	
+	docker network rm customNetwork
+}
+
+zagon "$1"
+ 
+exit
+
+
+<<customComment
+
+customComment
