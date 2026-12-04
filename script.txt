@@ -717,5 +717,831 @@ exit
 
 
 <<customComment
+$ bash script.txt 10
+Generating public/private ed25519 key pair.
+Your identification has been saved in key
+Your public key has been saved in key.pub
+The key fingerprint is:
+SHA256:5dQtXk1kG8X2rllrHGZLBprrEpnXnO97rvRV55Q+YMA codespace@codespaces-72cac3
+The key's randomart image is:
++--[ED25519 256]--+
+|               +*|
+|          .. . +=|
+|          oEo ooo|
+|         + ..+  o|
+|        S + *ooo+|
+|         + +.+oO=|
+|          o . O**|
+|         . . .oB+|
+|          o.  +==|
++----[SHA256]-----+
+Error response from daemon: network customNetwork not found
+exit status 1
+[+] Building 2.4s (19/19) FINISHED                                                                                                                                      docker:default
+ => [internal] load build definition from Dockerfile                                                                                                                              0.0s
+ => => transferring dockerfile: 3.03kB                                                                                                                                            0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                                                                  0.4s
+ => [internal] load .dockerignore                                                                                                                                                 0.0s
+ => => transferring context: 2B                                                                                                                                                   0.0s
+ => [ 1/14] FROM docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc                                                          0.0s
+ => => resolve docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc                                                            0.0s
+ => [internal] load build context                                                                                                                                                 0.0s
+ => => transferring context: 18.22kB                                                                                                                                              0.0s
+ => CACHED [ 2/14] RUN apk update && apk add openssh-server openssh-client pssh openmpi openmpi-dev build-base busybox-extras ollama                                              0.0s
+ => CACHED [ 3/14] RUN ssh-keygen -A                                                                                                                                              0.0s
+ => CACHED [ 4/14] RUN adduser -D jelena && echo 'jelena:*' | chpasswd -e                                                                                                         0.0s
+ => CACHED [ 5/14] RUN mkdir -p /home/jelena/www && chown jelena:jelena /home/jelena/www                                                                                          0.0s
+ => CACHED [ 6/14] RUN ollama serve & sleep 5 && ollama pull qwen2.5:0.5b && printf 'FROM qwen2.5:0.5b\nPARAMETER num_predict 10\nPARAMETER num_thread 3\n' > /tmp/Modelfile &&   0.0s
+ => [ 7/14] COPY n04.cpp /home/jelena/n04.cpp                                                                                                                                     0.0s
+ => [ 8/14] RUN mpic++ /home/jelena/n04.cpp -o /home/jelena/n04                                                                                                                   0.8s
+ => [ 9/14] COPY key.pub /home/jelena/.ssh/authorized_keys                                                                                                                        0.0s
+ => [10/14] COPY key /home/jelena/.ssh/key                                                                                                                                        0.0s
+ => [11/14] RUN echo "IdentityFile /home/jelena/.ssh/key" >> /home/jelena/.ssh/config                                                                                             0.1s
+ => [12/14] RUN echo "StrictHostKeyChecking accept-new" >> /home/jelena/.ssh/config                                                                                               0.1s
+ => [13/14] RUN chown -R jelena:jelena /home/jelena/.ssh                                                                                                                          0.1s
+ => [14/14] RUN chmod 700 /home/jelena/.ssh && chmod 600 /home/jelena/.ssh/authorized_keys && chmod 600 /home/jelena/.ssh/key && chmod 600 /home/jelena/.ssh/config               0.1s
+ => exporting to image                                                                                                                                                            0.5s
+ => => exporting layers                                                                                                                                                           0.3s
+ => => exporting manifest sha256:d7be76d8d703ee4cdd4cc40387d74f8535b14664525105c20ce2b912d73a2ef6                                                                                 0.0s
+ => => exporting config sha256:0088a9d42fe05e2d5219d1983366e76bf3332e7d64590d7eca65d77fbd527482                                                                                   0.0s
+ => => exporting attestation manifest sha256:43adc86bd314176fd494cb3dc5e73532c4791bf40f188119f60f9c416844c793                                                                     0.0s
+ => => exporting manifest list sha256:b1dc4f419ac330be831001641fdc4e1823d9a49411a25cdb7d77f896537103d0                                                                            0.0s
+ => => naming to docker.io/library/n04:latest                                                                                                                                     0.0s
+ => => unpacking to docker.io/library/n04:latest                                                                                                                                  0.1s
+7add073a59970e99a6258d7f7e88bd9c44200f928b48d106ecdc499fabd3ba91
+19af949209b9936a4bb7b992fdd160c06e3c01ee02260a0ab79c02d0f803369e
+49fd048d1de49b9e17d84019dfee1aa9ecfba51761c1f48bc69e2e03330ca854
+fed3b44d1e0cb19b14e13daf8f0c709747288f8fcc68d2b89f8b93cf8d8fd6c1
+a3ef26f43118cd6539b8a4c0dbc41f56e7c9cd9664a7c714acda1159280c18a6
+a168080703b241d528acd6f2d9919365701f4bff8d4922fe84231277426b51e6
+285691378a293ee1e31b734f8d2f43b19bda47633421fde18657778f3cc40c85
+eff1caa67df69119461c2ba9c122fb0d686e26fcdb920b1f2898640a800c3355
+2740329e3d50ef3ac5fe4fbb0c643c54658dd0bb6f36c5ef22fc4bad4ea24361
+71dbbadcaa5fe6cacde03c47634ea72e73146ad32ccec396c9907e39170ea7db
+918ce3084854fc91d88730fef7332c3bb78432767190c8a932367ceecdfe23cd
+# Host 172.18.0.2 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.2' (ED25519) to the list of known hosts.
+19af949209b9
+# Host 172.18.0.3 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.3' (ED25519) to the list of known hosts.
+49fd048d1de4
+# Host 172.18.0.4 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.4' (ED25519) to the list of known hosts.
+fed3b44d1e0c
+# Host 172.18.0.5 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.5' (ED25519) to the list of known hosts.
+a3ef26f43118
+# Host 172.18.0.6 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.6' (ED25519) to the list of known hosts.
+a168080703b2
+# Host 172.18.0.7 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.7' (ED25519) to the list of known hosts.
+285691378a29
+# Host 172.18.0.8 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.8' (ED25519) to the list of known hosts.
+eff1caa67df6
+# Host 172.18.0.9 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.9' (ED25519) to the list of known hosts.
+2740329e3d50
+# Host 172.18.0.10 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.10' (ED25519) to the list of known hosts.
+71dbbadcaa5f
+# Host 172.18.0.11 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.11' (ED25519) to the list of known hosts.
+918ce3084854
+ 1
 
+1 1
+
+ 1
+
+1 1
+
+1 1
+
+1 1
+
+ 1
+
+1 1
+
+1.1
+
+Warning: Permanently added 'n5-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n2-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n6-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n7-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n3-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n8-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n1-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n4-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n9-container' (ED25519) to the list of known hosts.
+rank 0 of 10 running on 19af949209b9
+rank 1 of 10 running on 49fd048d1de4
+rank 3 of 10 running on a3ef26f43118
+rank 6 of 10 running on eff1caa67df6
+rank 8 of 10 running on 71dbbadcaa5f
+rank 2 of 10 running on fed3b44d1e0c
+rank 4 of 10 running on a168080703b2
+rank 7 of 10 running on 2740329e3d50
+rank 5 of 10 running on 285691378a29
+rank 9 of 10 running on 918ce3084854
+igralec 1 [rand]: (17, 19) zgrešeno
+igralec 2 [rand]: (18, 6) zgrešeno
+igralec 3 [rand]: (7, 12) zgrešeno
+igralec 4 [rand]: (16, 11) zadetek
+igralec 5 AI predlog: 16 11
+igralec 5 [sosed]: (16, 12) zgrešeno
+igralec 6 AI predlog: 17 11
+igralec 6 [LLM]: (17, 11) zadetek
+igralec 7 AI predlog: 17 12
+igralec 7 [LLM]: (17, 12) zgrešeno
+igralec 8 AI predlog: 18 5
+igralec 8 [sosed]: (18, 11) zgrešeno
+igralec 9 AI predlog: 18 5
+igralec 9 [sosed]: (16, 10) zgrešeno
+igralec 1 AI predlog: 17 11
+igralec 1 [sosed]: (17, 10) zgrešeno
+igralec 2 AI predlog: 16 11
+igralec 2 [sosed]: (15, 11) zadetek
+igralec 3 AI predlog: 15 10
+igralec 3 [LLM]: (15, 10) zgrešeno
+igralec 4 AI predlog: 14 11
+igralec 4 [LLM]: (14, 11) zadetek
+igralec 5 AI predlog: 14 11
+igralec 5 [sosed]: (14, 12) zgrešeno
+igralec 6 AI predlog: 18 5
+igralec 6 [sosed]: (14, 10) zgrešeno
+igralec 7 AI predlog: 18 5
+igralec 7 [sosed]: (15, 12) zgrešeno
+igralec 8 AI predlog: 18 5
+igralec 8 [sosed]: (13, 11) zgrešeno
+igralec 9 [rand]: (14, 5) zgrešeno
+igralec 1 [rand]: (9, 1) zgrešeno
+igralec 2 [rand]: (10, 15) zadetek
+igralec 3 AI predlog: 18 15
+igralec 3 [sosed]: (10, 16) zgrešeno
+igralec 4 AI predlog: 18 5
+igralec 4 [sosed]: (9, 15) zadetek
+igralec 5 AI predlog: 11 15
+igralec 5 [LLM]: (11, 15) zadetek
+⠹ ^CSuccessfully copied 20.2kB (transferred 22kB) to /home/codespace/n04/.
+Pause...
+n0-container
+n1-container
+n2-container
+n3-container
+n4-container
+n5-container
+n6-container
+n7-container
+n8-container
+n9-container
+customNetwork
+@jelenasteff ➜ /workspaces/rvo-naloga4 (main) $ bash script.txt 10
+Generating public/private ed25519 key pair.
+Your identification has been saved in key
+Your public key has been saved in key.pub
+The key fingerprint is:
+SHA256:zEKymWtTs6wnDpuL960027YCGwQIT2pwioufYJ1dY1c codespace@codespaces-72cac3
+The key's randomart image is:
++--[ED25519 256]--+
+|= o        E     |
+|=*        .      |
+|+o. . .+ .       |
+|o.o o*ooo        |
+|+o o+.+ S        |
+|.oo. + +         |
+|  ++* o          |
+| .o*oBo          |
+|..++**+.         |
++----[SHA256]-----+
+Error response from daemon: network customNetwork not found
+exit status 1
+[+] Building 2.6s (20/20) FINISHED                                                                                            docker:default
+ => [internal] load build definition from Dockerfile                                                                                    0.0s
+ => => transferring dockerfile: 3.03kB                                                                                                  0.0s
+ => [internal] load metadata for docker.io/library/alpine:latest                                                                        0.6s
+ => [auth] library/alpine:pull token for registry-1.docker.io                                                                           0.0s
+ => [internal] load .dockerignore                                                                                                       0.0s
+ => => transferring context: 2B                                                                                                         0.0s
+ => [ 1/14] FROM docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc                0.0s
+ => => resolve docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc                  0.0s
+ => [internal] load build context                                                                                                       0.0s
+ => => transferring context: 17.50kB                                                                                                    0.0s
+ => CACHED [ 2/14] RUN apk update && apk add openssh-server openssh-client pssh openmpi openmpi-dev build-base busybox-extras ollama    0.0s
+ => CACHED [ 3/14] RUN ssh-keygen -A                                                                                                    0.0s
+ => CACHED [ 4/14] RUN adduser -D jelena && echo 'jelena:*' | chpasswd -e                                                               0.0s
+ => CACHED [ 5/14] RUN mkdir -p /home/jelena/www && chown jelena:jelena /home/jelena/www                                                0.0s
+ => CACHED [ 6/14] RUN ollama serve & sleep 5 && ollama pull qwen2.5:0.5b && printf 'FROM qwen2.5:0.5b\nPARAMETER num_predict 10\nPARA  0.0s
+ => [ 7/14] COPY n04.cpp /home/jelena/n04.cpp                                                                                           0.0s
+ => [ 8/14] RUN mpic++ /home/jelena/n04.cpp -o /home/jelena/n04                                                                         0.8s
+ => [ 9/14] COPY key.pub /home/jelena/.ssh/authorized_keys                                                                              0.0s
+ => [10/14] COPY key /home/jelena/.ssh/key                                                                                              0.0s
+ => [11/14] RUN echo "IdentityFile /home/jelena/.ssh/key" >> /home/jelena/.ssh/config                                                   0.1s
+ => [12/14] RUN echo "StrictHostKeyChecking accept-new" >> /home/jelena/.ssh/config                                                     0.1s
+ => [13/14] RUN chown -R jelena:jelena /home/jelena/.ssh                                                                                0.1s
+ => [14/14] RUN chmod 700 /home/jelena/.ssh && chmod 600 /home/jelena/.ssh/authorized_keys && chmod 600 /home/jelena/.ssh/key && chmod  0.1s
+ => exporting to image                                                                                                                  0.5s
+ => => exporting layers                                                                                                                 0.3s
+ => => exporting manifest sha256:06e252c0e8f844f16a4559e9426dbd07dba4da35ce7df7d9e666a2bdfa3403e7                                       0.0s
+ => => exporting config sha256:e602d77229f10dde4388ed70eb9aeb0af9ca0eac3b89cefe47799fbfe5f803d4                                         0.0s
+ => => exporting attestation manifest sha256:18e14d63e77bd71e37bd6c227dd208482d316623bd00e40017f0cab5b11eb37e                           0.0s
+ => => exporting manifest list sha256:06772b143fd297cd1646278eadc30954d6f11b10a3aa6497f03d08e130ca27fc                                  0.0s
+ => => naming to docker.io/library/n04:latest                                                                                           0.0s
+ => => unpacking to docker.io/library/n04:latest                                                                                        0.1s
+a228c7082a63a40723a95be8330af0252a78fd6714b5b497b3a9c7208e0820cb
+a5881e6395574f55c32ced7cc696b2115495d807cb9ebb3c002584bbbeb6502a
+75fc942f64d94c5ee3852c567a7d707cd80cdaebad86de19ab725a7146400909
+34a0fce04b3b1836e775e9b232f53984900c92093bcfd148ee3c632b12c7bb5f
+f3d75950ba7c92ba60737181a4679f8f66cacbbbe13cb83eb24d905ca757f7ca
+846191016a9932320acbfa55e04eefa768154e97755527a48fd27489bee84d61
+8addf667456d63b83016b4d545b5a4b9300f80feef950a220677b80d77a4464e
+f6454ed292e3e12b3d5d97037bb29997ad0e732ff7a3e2297071798b8be6f52b
+bc1be79233d9391b6a49ebc71cb2590d6dd0195c5fc4843715ecf98d03972364
+79a52a810037d192a7992f9dd37d9b4e5b006054740b940ea303ab3011b12ef4
+b41c2ee8ebba8cb9c874ddb02f25822b6d5afad22f7053ecaa8bb7fafeaf4843
+# Host 172.18.0.2 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.2' (ED25519) to the list of known hosts.
+a5881e639557
+# Host 172.18.0.3 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.3' (ED25519) to the list of known hosts.
+75fc942f64d9
+# Host 172.18.0.4 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.4' (ED25519) to the list of known hosts.
+34a0fce04b3b
+# Host 172.18.0.5 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.5' (ED25519) to the list of known hosts.
+f3d75950ba7c
+# Host 172.18.0.6 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.6' (ED25519) to the list of known hosts.
+846191016a99
+# Host 172.18.0.7 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.7' (ED25519) to the list of known hosts.
+8addf667456d
+# Host 172.18.0.8 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.8' (ED25519) to the list of known hosts.
+f6454ed292e3
+# Host 172.18.0.9 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.9' (ED25519) to the list of known hosts.
+bc1be79233d9
+# Host 172.18.0.10 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.10' (ED25519) to the list of known hosts.
+79a52a810037
+# Host 172.18.0.11 found: line 1
+/home/codespace/.ssh/known_hosts updated.
+Original contents retained as /home/codespace/.ssh/known_hosts.old
+Warning: Permanently added '172.18.0.11' (ED25519) to the list of known hosts.
+b41c2ee8ebba
+(0,0)
+
+(0,0)
+
+(0,0)
+
+(0,0)
+
+0,0)
+
+(0,0)
+
+(0,0)
+
+(0,0)
+
+(0,0)
+
+Warning: Permanently added 'n4-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n1-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n7-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n3-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n2-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n8-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n6-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n5-container' (ED25519) to the list of known hosts.
+Warning: Permanently added 'n9-container' (ED25519) to the list of known hosts.
+rank 0 of 10 running on a5881e639557
+rank 4 of 10 running on 846191016a99
+rank 1 of 10 running on 75fc942f64d9
+rank 7 of 10 running on bc1be79233d9
+rank 3 of 10 running on f3d75950ba7c
+rank 6 of 10 running on f6454ed292e3
+rank 2 of 10 running on 34a0fce04b3b
+rank 5 of 10 running on 8addf667456d
+rank 8 of 10 running on 79a52a810037
+rank 9 of 10 running on b41c2ee8ebba
+igralec 1 [rand]: (10, 7) zgrešeno
+igralec 2 [rand]: (11, 5) zgrešeno
+igralec 3 [rand]: (0, 12) zgrešeno
+igralec 4 [rand]: (1, 19) zgrešeno
+igralec 5 [rand]: (10, 17) zgrešeno
+igralec 6 [rand]: (19, 4) zgrešeno
+igralec 7 [rand]: (0, 11) zgrešeno
+igralec 8 [rand]: (9, 9) zadetek
+igralec 9 AI predlog: 18 19
+igralec 9 [sosed]: (10, 9) zgrešeno
+igralec 1 AI predlog: 18 5
+igralec 1 [sosed]: (9, 10) zadetek
+igralec 2 AI predlog: 18 5
+igralec 2 [sosed]: (8, 9) zgrešeno
+igralec 3 AI predlog: 18 5
+igralec 3 [sosed]: (9, 11) zgrešeno
+igralec 4 AI predlog: 18 5
+igralec 4 [sosed]: (8, 10) zgrešeno
+igralec 5 AI predlog: 18 18
+igralec 5 [sosed]: (9, 8) zadetek
+igralec 6 AI predlog: 18 5
+igralec 6 [sosed]: (8, 8) zgrešeno
+igralec 7 AI predlog: 9 7
+igralec 7 [LLM]: (9, 7) zgrešeno
+igralec 8 AI predlog: 18 5
+igralec 8 [sosed]: (10, 8) zgrešeno
+igralec 9 AI predlog: 5 19
+igralec 9 [sosed]: (10, 10) zgrešeno
+igralec 1 [rand]: (5, 1) zadetek
+igralec 2 AI predlog: 18 5
+igralec 2 [sosed]: (5, 0) zgrešeno
+igralec 3 AI predlog: 18 5
+igralec 3 [sosed]: (6, 1) zadetek
+igralec 4 AI predlog: 6 2
+igralec 4 [LLM]: (6, 2) zgrešeno
+igralec 5 AI predlog: 16 3
+igralec 5 [sosed]: (4, 1) zadetek
+igralec 6 AI predlog: 18 5
+igralec 6 [sosed]: (4, 0) zgrešeno
+igralec 7 AI predlog: 18 5
+igralec 7 [sosed]: (7, 1) zadetek
+igralec 8 AI predlog: 18 5
+igralec 8 [sosed]: (3, 1) zgrešeno
+igralec 9 AI predlog: 2 0
+igralec 9 [sosed]: (4, 2) zgrešeno
+igralec 1 AI predlog: 18 5
+igralec 1 [sosed]: (7, 0) zgrešeno
+igralec 2 AI predlog: 18 1
+igralec 2 [sosed]: (8, 1) zadetek
+igralec 3 AI predlog: 18 5
+igralec 3 [sosed]: (6, 0) zgrešeno
+igralec 4 AI predlog: 18 5
+igralec 4 [sosed]: (8, 2) zgrešeno
+igralec 5 AI predlog: 18 5
+igralec 5 [sosed]: (7, 2) zgrešeno
+igralec 6 AI predlog: 18 5
+igralec 6 [sosed]: (5, 2) zgrešeno
+igralec 7 AI predlog: 18 5
+igralec 7 [sosed]: (9, 1) zgrešeno
+igralec 8 AI predlog: 19 5
+igralec 8 [sosed]: (8, 0) zgrešeno
+igralec 9 [rand]: (14, 12) zgrešeno
+igralec 1 [rand]: (18, 4) zgrešeno
+igralec 2 [rand]: (3, 13) zgrešeno
+igralec 3 [rand]: (9, 17) zgrešeno
+igralec 4 [rand]: (1, 4) zgrešeno
+igralec 5 [rand]: (14, 5) zgrešeno
+igralec 6 [rand]: (0, 9) zgrešeno
+igralec 7 [rand]: (13, 16) zgrešeno
+igralec 8 [rand]: (5, 17) zgrešeno
+igralec 9 [rand]: (0, 3) zgrešeno
+igralec 1 [rand]: (13, 1) zgrešeno
+igralec 2 [rand]: (6, 14) zgrešeno
+igralec 3 [rand]: (10, 2) zgrešeno
+igralec 4 [rand]: (9, 15) zgrešeno
+igralec 5 [rand]: (19, 10) zgrešeno
+igralec 6 [rand]: (15, 12) zgrešeno
+igralec 7 [rand]: (0, 18) zgrešeno
+igralec 8 [rand]: (16, 16) zgrešeno
+igralec 9 [rand]: (11, 7) zgrešeno
+igralec 1 [rand]: (13, 19) zgrešeno
+igralec 2 [rand]: (19, 0) zgrešeno
+igralec 3 [rand]: (19, 7) zgrešeno
+igralec 4 [rand]: (3, 6) zgrešeno
+igralec 5 [rand]: (2, 5) zgrešeno
+igralec 6 [rand]: (19, 17) zgrešeno
+igralec 7 [rand]: (5, 11) zgrešeno
+igralec 8 [rand]: (11, 0) zgrešeno
+igralec 9 [rand]: (18, 17) zgrešeno
+igralec 1 [rand]: (8, 6) zadetek
+igralec 2 AI predlog: 18 6
+igralec 2 [sosed]: (7, 6) zgrešeno
+igralec 3 AI predlog: 18 5
+igralec 3 [sosed]: (9, 6) zadetek
+igralec 4 AI predlog: 18 7
+igralec 4 [sosed]: (9, 5) zgrešeno
+igralec 5 AI predlog: 20 7
+igralec 5 [sosed]: (8, 7) zgrešeno
+igralec 6 AI predlog: 18 19
+igralec 6 [sosed]: (10, 6) zadetek
+igralec 7 AI predlog: 18 5
+igralec 7 [sosed]: (11, 6) zgrešeno
+igralec 8 AI predlog: 10 5
+igralec 8 [LLM]: (10, 5) zgrešeno
+igralec 9 AI predlog: 18 5
+igralec 9 [sosed]: (8, 5) zgrešeno
+igralec 1 [rand]: (7, 13) zgrešeno
+igralec 2 [rand]: (2, 8) zgrešeno
+igralec 3 [rand]: (17, 18) zgrešeno
+igralec 4 [rand]: (0, 5) zgrešeno
+igralec 5 [rand]: (4, 13) zgrešeno
+igralec 6 [rand]: (14, 4) zgrešeno
+igralec 7 [rand]: (14, 17) zgrešeno
+igralec 8 [rand]: (16, 17) zgrešeno
+igralec 9 [rand]: (13, 3) zgrešeno
+igralec 1 [rand]: (6, 6) zgrešeno
+igralec 2 [rand]: (4, 11) zgrešeno
+igralec 3 [rand]: (10, 16) zgrešeno
+igralec 4 [rand]: (11, 12) zgrešeno
+igralec 5 [rand]: (9, 16) zgrešeno
+igralec 6 [rand]: (14, 7) zgrešeno
+igralec 7 [rand]: (16, 9) zgrešeno
+igralec 8 [rand]: (11, 3) zgrešeno
+igralec 9 [rand]: (19, 11) zgrešeno
+igralec 1 [rand]: (10, 13) zgrešeno
+igralec 2 [rand]: (12, 5) zgrešeno
+igralec 3 [rand]: (1, 7) zgrešeno
+igralec 4 [rand]: (0, 2) zgrešeno
+igralec 5 [rand]: (14, 8) zgrešeno
+igralec 6 [rand]: (12, 9) zgrešeno
+igralec 7 [rand]: (2, 15) zgrešeno
+igralec 8 [rand]: (18, 15) zgrešeno
+igralec 9 [rand]: (15, 19) zgrešeno
+igralec 1 [rand]: (2, 17) zgrešeno
+igralec 2 [rand]: (6, 4) zgrešeno
+igralec 3 [rand]: (12, 10) zgrešeno
+igralec 4 [rand]: (0, 8) zgrešeno
+igralec 5 [rand]: (11, 9) zadetek
+igralec 6 AI predlog: 11 18
+igralec 6 [sosed]: (11, 8) zadetek
+igralec 7 AI predlog: 12 8
+igralec 7 [LLM]: (12, 8) zgrešeno
+igralec 8 AI predlog: 18 5
+igralec 8 [sosed]: (11, 10) zadetek
+igralec 9 AI predlog: 11 11
+igralec 9 [LLM]: (11, 11) zadetek
+igralec 1 AI predlog: 19 5
+igralec 1 [sosed]: (10, 11) zgrešeno
+igralec 2 AI predlog: 5 6
+igralec 2 [sosed]: (12, 11) zgrešeno
+igralec 3 [rand]: (18, 2) zgrešeno
+igralec 4 [rand]: (3, 3) zgrešeno
+igralec 5 [rand]: (2, 2) zgrešeno
+igralec 6 [rand]: (6, 18) zgrešeno
+igralec 7 [rand]: (5, 6) zgrešeno
+igralec 8 [rand]: (1, 12) zgrešeno
+igralec 9 [rand]: (5, 10) zgrešeno
+igralec 1 [rand]: (17, 5) zadetek
+igralec 2 AI predlog: 18 5
+igralec 2 [LLM]: (18, 5) zgrešeno
+igralec 3 AI predlog: 18 5
+igralec 3 [sosed]: (17, 6) zadetek
+igralec 4 AI predlog: 16 5
+igralec 4 [LLM]: (16, 5) zgrešeno
+igralec 5 AI predlog: 18 5
+igralec 5 [sosed]: (16, 6) zgrešeno
+igralec 6 AI predlog: 17 5
+igralec 6 [sosed]: (17, 7) zgrešeno
+igralec 7 AI predlog: 17 4
+igralec 7 [LLM]: (17, 4) zadetek
+igralec 8 AI predlog: 17 3
+igralec 8 [LLM]: (17, 3) zadetek
+igralec 9 AI predlog: 16 5
+igralec 9 [sosed]: (16, 3) zgrešeno
+igralec 1 AI predlog: 18 10
+igralec 1 [sosed]: (18, 3) zgrešeno
+igralec 2 AI predlog: 18 15
+igralec 2 [sosed]: (18, 6) zgrešeno
+igralec 3 AI predlog: 17 2
+igralec 3 [LLM]: (17, 2) zadetek
+igralec 4 AI predlog: 19 2
+igralec 4 [sosed]: (16, 4) zgrešeno
+igralec 5 AI predlog: 19 2
+igralec 5 [sosed]: (17, 1) zgrešeno
+igralec 6 AI predlog: 19 5
+igralec 6 [sosed]: (16, 2) zgrešeno
+igralec 7 [rand]: (1, 2) zgrešeno
+igralec 8 [rand]: (19, 5) zgrešeno
+igralec 9 [rand]: (0, 4) zgrešeno
+igralec 1 [rand]: (3, 15) zgrešeno
+igralec 2 [rand]: (10, 0) zgrešeno
+igralec 3 [rand]: (15, 8) zgrešeno
+igralec 4 [rand]: (2, 1) zgrešeno
+igralec 5 [rand]: (7, 11) zgrešeno
+igralec 6 [rand]: (18, 16) zgrešeno
+igralec 7 [rand]: (6, 13) zgrešeno
+igralec 8 [rand]: (15, 16) zgrešeno
+igralec 9 [rand]: (9, 12) zgrešeno
+igralec 1 [rand]: (14, 3) zgrešeno
+igralec 2 [rand]: (1, 17) zgrešeno
+igralec 3 [rand]: (5, 8) zgrešeno
+igralec 4 [rand]: (13, 13) zadetek
+igralec 5 AI predlog: 18 5
+igralec 5 [sosed]: (14, 13) zgrešeno
+igralec 6 AI predlog: 18 5
+igralec 6 [sosed]: (13, 12) zadetek
+igralec 7 AI predlog: 12 13
+igralec 7 [LLM]: (12, 13) zgrešeno
+igralec 8 AI predlog: 18 12
+igralec 8 [sosed]: (12, 12) zgrešeno
+igralec 9 AI predlog: 13 11
+igralec 9 [LLM]: (13, 11) zadetek
+igralec 1 AI predlog: 18 5
+igralec 1 [sosed]: (14, 11) zgrešeno
+igralec 2 AI predlog: 19 5
+igralec 2 [sosed]: (13, 10) zgrešeno
+igralec 3 AI predlog: 13 14
+igralec 3 [LLM]: (13, 14) zadetek
+igralec 4 AI predlog: 14 14
+igralec 4 [LLM]: (14, 14) zgrešeno
+igralec 5 AI predlog: 12 14
+igralec 5 [LLM]: (12, 14) zgrešeno
+igralec 6 AI predlog: 18 5
+igralec 6 [sosed]: (13, 15) zgrešeno
+igralec 7 [rand]: (7, 12) zgrešeno
+igralec 8 [rand]: (18, 13) zgrešeno
+igralec 9 [rand]: (12, 4) zgrešeno
+igralec 1 [rand]: (7, 7) zgrešeno
+igralec 2 [rand]: (2, 7) zgrešeno
+igralec 3 [rand]: (1, 13) zgrešeno
+igralec 4 [rand]: (14, 0) zgrešeno
+igralec 5 [rand]: (17, 12) zgrešeno
+igralec 6 [rand]: (17, 0) zgrešeno
+igralec 7 [rand]: (2, 10) zgrešeno
+igralec 8 [rand]: (7, 3) zgrešeno
+igralec 9 [rand]: (13, 17) zgrešeno
+igralec 1 [rand]: (19, 19) zgrešeno
+igralec 2 [rand]: (8, 12) zgrešeno
+igralec 3 [rand]: (9, 0) zgrešeno
+igralec 4 [rand]: (11, 1) zgrešeno
+igralec 5 [rand]: (5, 4) zgrešeno
+igralec 6 [rand]: (9, 18) zgrešeno
+igralec 7 [rand]: (3, 16) zgrešeno
+igralec 8 [rand]: (1, 10) zgrešeno
+igralec 9 [rand]: (15, 13) zgrešeno
+igralec 1 [rand]: (14, 9) zgrešeno
+igralec 2 [rand]: (17, 13) zgrešeno
+igralec 3 [rand]: (18, 10) zgrešeno
+igralec 4 [rand]: (19, 18) zgrešeno
+igralec 5 [rand]: (11, 13) zgrešeno
+igralec 6 [rand]: (17, 8) zgrešeno
+igralec 7 [rand]: (9, 2) zgrešeno
+igralec 8 [rand]: (15, 14) zgrešeno
+igralec 9 [rand]: (15, 17) zgrešeno
+igralec 1 [rand]: (5, 13) zgrešeno
+igralec 2 [rand]: (18, 14) zgrešeno
+igralec 3 [rand]: (14, 6) zgrešeno
+igralec 4 [rand]: (11, 4) zgrešeno
+igralec 5 [rand]: (6, 10) zgrešeno
+igralec 6 [rand]: (3, 9) zgrešeno
+igralec 7 [rand]: (3, 11) zgrešeno
+igralec 8 [rand]: (8, 17) zgrešeno
+igralec 9 [rand]: (0, 14) zgrešeno
+igralec 1 [rand]: (5, 14) zgrešeno
+igralec 2 [rand]: (15, 11) zgrešeno
+igralec 3 [rand]: (13, 7) zgrešeno
+igralec 4 [rand]: (4, 15) zgrešeno
+igralec 5 [rand]: (6, 17) zgrešeno
+igralec 6 [rand]: (12, 16) zgrešeno
+igralec 7 [rand]: (7, 16) zgrešeno
+igralec 8 [rand]: (5, 5) zgrešeno
+igralec 9 [rand]: (2, 19) zgrešeno
+igralec 1 [rand]: (11, 2) zgrešeno
+igralec 2 [rand]: (4, 7) zgrešeno
+igralec 3 [rand]: (16, 12) zadetek
+igralec 4 AI predlog: 17 5
+igralec 4 [sosed]: (16, 13) zgrešeno
+igralec 5 AI predlog: 16 11
+igralec 5 [LLM]: (16, 11) zadetek
+igralec 6 AI predlog: 16 10
+igralec 6 [LLM]: (16, 10) zgrešeno
+igralec 7 AI predlog: 18 1
+igralec 7 [sosed]: (17, 11) zgrešeno
+igralec 8 [rand]: (3, 2) zgrešeno
+igralec 9 [rand]: (11, 19) zgrešeno
+igralec 1 [rand]: (19, 6) zgrešeno
+igralec 2 [rand]: (14, 2) zgrešeno
+igralec 3 [rand]: (16, 7) zgrešeno
+igralec 4 [rand]: (5, 19) zgrešeno
+igralec 5 [rand]: (19, 12) zgrešeno
+igralec 6 [rand]: (5, 7) zgrešeno
+igralec 7 [rand]: (8, 4) zgrešeno
+igralec 8 [rand]: (3, 17) zgrešeno
+igralec 9 [rand]: (0, 15) zgrešeno
+igralec 1 [rand]: (1, 5) zgrešeno
+igralec 2 [rand]: (3, 0) zgrešeno
+igralec 3 [rand]: (2, 14) zgrešeno
+igralec 4 [rand]: (19, 8) zgrešeno
+igralec 5 [rand]: (4, 16) zgrešeno
+igralec 6 [rand]: (2, 18) zgrešeno
+igralec 7 [rand]: (2, 6) zgrešeno
+igralec 8 [rand]: (5, 12) zgrešeno
+igralec 9 [rand]: (10, 3) zgrešeno
+igralec 1 [rand]: (2, 13) zgrešeno
+igralec 2 [rand]: (5, 3) zgrešeno
+igralec 3 [rand]: (8, 15) zgrešeno
+igralec 4 [rand]: (18, 18) zgrešeno
+igralec 5 [rand]: (0, 10) zgrešeno
+igralec 6 [rand]: (8, 3) zgrešeno
+igralec 7 [rand]: (9, 3) zgrešeno
+igralec 8 [rand]: (8, 16) zgrešeno
+igralec 9 [rand]: (16, 15) zgrešeno
+igralec 1 [rand]: (2, 3) zgrešeno
+igralec 2 [rand]: (7, 8) zadetek
+igralec 3 AI predlog: 18 5
+igralec 3 [sosed]: (6, 8) zgrešeno
+igralec 4 AI predlog: 18 5
+igralec 4 [sosed]: (7, 9) zadetek
+igralec 5 AI predlog: 18 5
+igralec 5 [sosed]: (6, 9) zgrešeno
+igralec 6 AI predlog: 0 0
+igralec 6 [sosed]: (7, 10) zgrešeno
+igralec 7 [rand]: (16, 18) zgrešeno
+igralec 8 [rand]: (15, 1) zgrešeno
+igralec 9 [rand]: (16, 19) zgrešeno
+igralec 1 [rand]: (5, 18) zgrešeno
+igralec 2 [rand]: (10, 1) zgrešeno
+igralec 3 [rand]: (4, 3) zgrešeno
+igralec 4 [rand]: (1, 16) zgrešeno
+igralec 5 [rand]: (19, 3) zgrešeno
+igralec 6 [rand]: (13, 8) zgrešeno
+igralec 7 [rand]: (8, 13) zgrešeno
+igralec 8 [rand]: (4, 17) zgrešeno
+igralec 9 [rand]: (19, 9) zgrešeno
+igralec 1 [rand]: (0, 6) zgrešeno
+igralec 2 [rand]: (4, 18) zgrešeno
+igralec 3 [rand]: (10, 18) zgrešeno
+igralec 4 [rand]: (3, 10) zgrešeno
+igralec 5 [rand]: (10, 14) zgrešeno
+igralec 6 [rand]: (6, 12) zgrešeno
+igralec 7 [rand]: (6, 7) zgrešeno
+igralec 8 [rand]: (1, 18) zgrešeno
+igralec 9 [rand]: (4, 14) zgrešeno
+igralec 1 [rand]: (1, 0) zgrešeno
+igralec 2 [rand]: (9, 19) zgrešeno
+igralec 3 [rand]: (16, 14) zgrešeno
+igralec 4 [rand]: (5, 9) zgrešeno
+igralec 5 [rand]: (17, 14) zgrešeno
+igralec 6 [rand]: (19, 15) zgrešeno
+igralec 7 [rand]: (14, 16) zgrešeno
+igralec 8 [rand]: (10, 12) zgrešeno
+igralec 9 [rand]: (19, 2) zgrešeno
+igralec 1 [rand]: (5, 16) zgrešeno
+igralec 2 [rand]: (4, 9) zgrešeno
+igralec 3 [rand]: (12, 18) zgrešeno
+igralec 4 [rand]: (18, 11) zgrešeno
+igralec 5 [rand]: (6, 16) zgrešeno
+igralec 6 [rand]: (3, 4) zgrešeno
+igralec 7 [rand]: (0, 19) zgrešeno
+igralec 8 [rand]: (3, 18) zgrešeno
+igralec 9 [rand]: (2, 0) zgrešeno
+igralec 1 [rand]: (9, 14) zgrešeno
+igralec 2 [rand]: (2, 16) zgrešeno
+igralec 3 [rand]: (1, 6) zgrešeno
+igralec 4 [rand]: (17, 10) zgrešeno
+igralec 5 [rand]: (11, 18) zgrešeno
+igralec 6 [rand]: (14, 10) zgrešeno
+igralec 7 [rand]: (17, 17) zgrešeno
+igralec 8 [rand]: (7, 17) zgrešeno
+igralec 9 [rand]: (4, 10) zgrešeno
+igralec 1 [rand]: (12, 7) zgrešeno
+igralec 2 [rand]: (5, 15) zadetek
+igralec 3 AI predlog: 19 15
+igralec 3 [sosed]: (6, 15) zgrešeno
+igralec 4 [rand]: (10, 19) zgrešeno
+igralec 5 [rand]: (13, 18) zgrešeno
+igralec 6 [rand]: (11, 15) zgrešeno
+igralec 7 [rand]: (7, 14) zgrešeno
+igralec 8 [rand]: (6, 5) zgrešeno
+igralec 9 [rand]: (16, 1) zgrešeno
+igralec 1 [rand]: (0, 17) zgrešeno
+igralec 2 [rand]: (4, 8) zgrešeno
+igralec 3 [rand]: (3, 8) zgrešeno
+igralec 4 [rand]: (14, 1) zgrešeno
+igralec 5 [rand]: (11, 16) zgrešeno
+igralec 6 [rand]: (18, 8) zgrešeno
+igralec 7 [rand]: (17, 15) zgrešeno
+igralec 8 [rand]: (15, 0) zgrešeno
+igralec 9 [rand]: (6, 19) zgrešeno
+igralec 1 [rand]: (4, 19) zgrešeno
+igralec 2 [rand]: (16, 0) zgrešeno
+igralec 3 [rand]: (19, 13) zgrešeno
+igralec 4 [rand]: (10, 15) zgrešeno
+igralec 5 [rand]: (15, 7) zgrešeno
+igralec 6 [rand]: (12, 19) zgrešeno
+igralec 7 [rand]: (19, 14) zgrešeno
+igralec 8 [rand]: (0, 1) zgrešeno
+igralec 9 [rand]: (14, 15) zgrešeno
+igralec 1 [rand]: (6, 11) zgrešeno
+igralec 2 [rand]: (15, 2) zgrešeno
+igralec 3 [rand]: (7, 15) zgrešeno
+igralec 4 [rand]: (8, 14) zgrešeno
+igralec 5 [rand]: (12, 15) zgrešeno
+igralec 6 [rand]: (9, 13) zgrešeno
+igralec 7 [rand]: (16, 8) zgrešeno
+igralec 8 [rand]: (15, 6) zgrešeno
+igralec 9 [rand]: (1, 3) zgrešeno
+igralec 1 [rand]: (15, 9) zgrešeno
+igralec 2 [rand]: (4, 12) zgrešeno
+igralec 3 [rand]: (18, 19) zgrešeno
+igralec 4 [rand]: (8, 19) zgrešeno
+igralec 5 [rand]: (8, 11) zgrešeno
+igralec 6 [rand]: (19, 16) zgrešeno
+igralec 7 [rand]: (15, 18) zgrešeno
+igralec 8 [rand]: (1, 9) zgrešeno
+igralec 9 [rand]: (7, 5) zgrešeno
+igralec 1 [rand]: (18, 7) zgrešeno
+igralec 2 [rand]: (1, 11) zgrešeno
+igralec 3 [rand]: (13, 6) zgrešeno
+igralec 4 [rand]: (7, 18) zgrešeno
+igralec 5 [rand]: (3, 12) zgrešeno
+igralec 6 [rand]: (12, 17) zgrešeno
+igralec 7 [rand]: (15, 4) zgrešeno
+igralec 8 [rand]: (15, 3) zgrešeno
+igralec 9 [rand]: (12, 1) zgrešeno
+igralec 1 [rand]: (4, 6) zgrešeno
+igralec 2 [rand]: (12, 3) zgrešeno
+igralec 3 [rand]: (0, 16) zgrešeno
+igralec 4 [rand]: (12, 6) zgrešeno
+igralec 5 [rand]: (15, 10) zgrešeno
+igralec 6 [rand]: (2, 12) zgrešeno
+igralec 7 [rand]: (18, 0) zgrešeno
+igralec 8 [rand]: (13, 2) zgrešeno
+igralec 9 [rand]: (9, 4) zgrešeno
+igralec 1 [rand]: (0, 13) zgrešeno
+igralec 2 [rand]: (1, 1) zgrešeno
+igralec 3 [rand]: (3, 5) zgrešeno
+igralec 4 [rand]: (2, 9) zgrešeno
+igralec 5 [rand]: (13, 5) zgrešeno
+igralec 6 [rand]: (18, 12) zgrešeno
+igralec 7 [rand]: (2, 11) zgrešeno
+igralec 8 [rand]: (4, 4) zgrešeno
+igralec 9 [rand]: (18, 1) zgrešeno
+igralec 1 [rand]: (15, 15) zgrešeno
+igralec 2 [rand]: (17, 16) zgrešeno
+igralec 3 [rand]: (13, 4) zgrešeno
+igralec 4 [rand]: (0, 7) zgrešeno
+igralec 5 [rand]: (2, 4) zgrešeno
+igralec 6 [rand]: (13, 9) zgrešeno
+igralec 7 [rand]: (4, 5) zgrešeno
+igralec 8 [rand]: (19, 1) zgrešeno
+igralec 9 [rand]: (17, 9) zgrešeno
+igralec 1 [rand]: (6, 3) zgrešeno
+igralec 2 [rand]: (3, 14) zgrešeno
+igralec 3 [rand]: (11, 17) zgrešeno
+igralec 4 [rand]: (8, 18) zgrešeno
+igralec 5 [rand]: (1, 14) zgrešeno
+igralec 6 [rand]: (1, 15) zgrešeno
+igralec 7 [rand]: (7, 4) zgrešeno
+igralec 8 [rand]: (3, 7) zadetek
+real    17m 12.74s
+user    0m 0.89s
+sys     0m 1.57s
+Successfully copied 22.3kB (transferred 24.1kB) to /home/codespace/n04/.
+Pause...                                                                                                
+n0-container
+n1-container
+n2-container
+n3-container
+n4-container
+n5-container
+n6-container
+n7-container
+n8-container
+n9-container
+customNetwork
 customComment
