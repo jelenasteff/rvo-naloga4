@@ -54,7 +54,7 @@ int shipsSizesPerType[NUM_SHIP_TYPES] = {5, 4, 3, 2, 1};
 int dx[4] = {1, -1, 0, 0};
 int dy[4] = {0, 0, 1, -1};
 
-// lasten model iz Modelfile (qwen2.5:1.5b z omejitvami)
+// lasten model iz Modelfile (qwen2.5:0.5b z omejitvami)
 const string OLLAMA_MODEL = "battleship";
 
 // ali je polje (x, y) na igralnem polju in še neodigrano
@@ -254,7 +254,7 @@ bool applyGameMoveAndCheckGameOver(int x, int y, int player) {
     return isGameOver;
 }
 
-// želen rezultat: dve števili "x y"
+// želen rezultat: eno polje s seznama, npr. (18,5)
 string askOllama(const string &prompt) {
     // timeout 30: če model ne odgovori v 30 s, ukaz prekinemo
     string command = "timeout 30 ollama run " + OLLAMA_MODEL + " '" + prompt + "'";
@@ -376,26 +376,17 @@ void rankN(int rank) {
         // tag pove, ali je to podatak ali konec
         if (status.MPI_TAG == TAG_END) return;
 
-        // zadetki in njihovi prosti sosedi (kandidati)
-        vector<pair<int, int> > hits;
+        // prosti sosedi zadetkov (kandidati)
         vector<pair<int, int> > potentialHitsIdx;
         for (int y = 0; y < AREA_SIZE_Y; y++) {
             for (int x = 0; x < AREA_SIZE_X; x++) {
                 if (sharedMapOfHits[y * AREA_SIZE_X + x] > 0) {
-                    bool hasFreeNeighbour = false;
-
                     for (int k = 0; k < 4; k++) {
                         int x_p = x + dx[k];
                         int y_p = y + dy[k];
                         if (isValidMove(x_p, y_p)) {
                             potentialHitsIdx.push_back(make_pair(x_p, y_p));
-                            hasFreeNeighbour = true;
                         }
-                    }
-
-                    // v prompt damo samo zadetke, ki imajo še proste sosede
-                    if (hasFreeNeighbour) {
-                        hits.push_back(make_pair(x, y));
                     }
                 }
             }
@@ -406,28 +397,19 @@ void rankN(int rank) {
 
         // Ollamo vprašamo samo, če obstajajo kandidati tj. sosedi zadetkov
         if (!potentialHitsIdx.empty()) {
+            // največ 8 kandidatov, da je prompt kratek
             int numCandidates = potentialHitsIdx.size() < 8 ? potentialHitsIdx.size() : 8;
 
             // mali modeli ne znajo računati sosedov, zato kandidate izračunamo mi,
             // model pa izbere enega
             string prompt = "You are playing Battleship on a 20x20 grid.\n";
             prompt += "x is the column (0-19), y is the row (0-19).\n";
-
-            prompt += "Hits so far: ";
-            for (int i = 0; i < hits.size(); i++) {
-                prompt += "(" + to_string(hits[i].first) + "," + to_string(hits[i].second) + ") ";
-            }
-            prompt += "\n";
-
             prompt += "Cells you may shoot: ";
             for (int i = 0; i < numCandidates; i++) {
                 prompt += "(" + to_string(potentialHitsIdx[i].first) + "," + to_string(potentialHitsIdx[i].second) + ") ";
             }
             prompt += "\n";
-
-            prompt += "Ships are straight lines. If two hits are next to each other, continue in that direction.\n";
-            prompt += "Choose exactly ONE cell from the list Cells you may shoot.\n";
-            prompt += "Answer only with two numbers: x y\n";
+            prompt += "Answer only with ONE CELL copied from Cells you may shoot, for example (18,5)\n";
 
             // en poskus z Ollamo
             string response = askOllama(prompt);
@@ -568,8 +550,8 @@ RUN adduser -D jelena && echo 'jelena:*' | chpasswd -e
 # kot public/ v PHP ali /var/www/html v Apache, browser vidi samo to mapo
 RUN mkdir -p /home/jelena/www && chown jelena:jelena /home/jelena/www
 
-# iz qwen2.5:1.5b naredimo svoj model "battleship" z omejitvami (num_predict 10, num_thread 3)
-RUN ollama serve & sleep 5 && ollama pull qwen2.5:1.5b && printf 'FROM qwen2.5:1.5b\nPARAMETER num_predict 10\nPARAMETER num_thread 3\n' > /tmp/Modelfile && ollama create battleship -f /tmp/Modelfile && kill $!
+# iz qwen2.5:0.5b naredimo svoj model "battleship" z omejitvami (num_predict 10, num_thread 3)
+RUN ollama serve & sleep 5 && ollama pull qwen2.5:0.5b && printf 'FROM qwen2.5:0.5b\nPARAMETER num_predict 10\nPARAMETER num_thread 3\n' > /tmp/Modelfile && ollama create battleship -f /tmp/Modelfile && kill $!
 
 # n04.cpp kodo kopiramo v docker image
 COPY n04.cpp /home/jelena/n04.cpp
@@ -687,7 +669,7 @@ EOF
 	# da prvi klic med igro ne porabi časa za nalaganje
 	for (( i=1; i < N; ++i ))
 	do
-		docker exec "n${i}-container" ollama run battleship 'Answer only with two numbers: 1 1'
+		docker exec "n${i}-container" ollama run battleship 'Answer only with: (0,0)'
 	done
 
 	# seznam vsebnikov za mpiexec -H 
