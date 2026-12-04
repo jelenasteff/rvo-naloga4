@@ -17,6 +17,7 @@ cat > n04.cpp <<'EOF'
 #include <vector>
 #include <string>
 #include <cstdio> // popen, fgets, pclose
+#include <cctype> // isdigit
 using namespace std;
 
 // Vir: Cloud Computing Deployment and Management, A. Zamuda
@@ -53,7 +54,7 @@ int shipsSizesPerType[NUM_SHIP_TYPES] = {5, 4, 3, 2, 1};
 int dx[4] = {1, -1, 0, 0};
 int dy[4] = {0, 0, 1, -1};
 
-// lasten model iz Modelfile (gemma3:270m z omejitvami), mora biti enak kot v Dockerfile (ollama create)
+// lasten model iz Modelfile (qwen2.5:1.5b z omejitvami)
 const string OLLAMA_MODEL = "battleship";
 
 // ali je polje (x, y) na igralnem polju in še neodigrano
@@ -253,7 +254,7 @@ bool applyGameMoveAndCheckGameOver(int x, int y, int player) {
     return isGameOver;
 }
 
-// zeljen rezultat {"x": 3, "y": 7}
+// želen rezultat: dve števili "x y"
 string askOllama(const string &prompt) {
     // timeout 30: če model ne odgovori v 30 s, ukaz prekinemo
     string command = "timeout 30 ollama run " + OLLAMA_MODEL + " '" + prompt + "'";
@@ -275,19 +276,32 @@ string askOllama(const string &prompt) {
     return response;
 }
 
-// iz JSON odgovora prebere število {"key":value}
-int readJsonInt(const string &response, const string &key) {
-    // pozicija kje se zacne "x"
-    size_t pos = response.find("\"" + key + "\"");
-    if (pos == string::npos) return -1;
+// iz odgovora modela prebere prvi dve celi števili
+// vrne false, če v odgovoru ni dveh števil
+bool readTwoNumbers(const string &text, int &a, int &b) {
+    int numbers[2];
+    int count = 0;
+    int i = 0;
 
-    // "x":value
-    pos = response.find(':', pos);
-    if (pos == string::npos) return -1;
+    while (i < text.size() && count < 2) {
+        if (isdigit(text[i])) {
+            // preberemo vse zaporedne števke kot eno število
+            int value = 0;
+            while (i < text.size() && isdigit(text[i])) {
+                value = value * 10 + (text[i] - '0');
+                i++;
+            }
+            numbers[count] = value;
+            count++;
+        } else {
+            i++;
+        }
+    }
 
-    // response.c_str() zacetek stringa
-    // pos pozicija dvopicja + 1 - pozicija value
-    return atoi(response.c_str() + pos + 1);
+    if (count < 2) return false;
+    a = numbers[0];
+    b = numbers[1];
+    return true;
 }
 
 // Open MPI se v C++ uporablja s C funkcijami
@@ -362,19 +376,24 @@ void rankN(int rank) {
         // tag pove, ali je to podatak ali konec
         if (status.MPI_TAG == TAG_END) return;
 
-        // zadetki, ki imajo še vsaj enega prostega soseda
+        // zadetki in njihovi prosti sosedi (kandidati)
         vector<pair<int, int> > hits;
+        vector<pair<int, int> > potentialHitsIdx;
         for (int y = 0; y < AREA_SIZE_Y; y++) {
             for (int x = 0; x < AREA_SIZE_X; x++) {
                 if (sharedMapOfHits[y * AREA_SIZE_X + x] > 0) {
                     bool hasFreeNeighbour = false;
 
                     for (int k = 0; k < 4; k++) {
-                        if (isValidMove(x + dx[k], y + dy[k])) {
+                        int x_p = x + dx[k];
+                        int y_p = y + dy[k];
+                        if (isValidMove(x_p, y_p)) {
+                            potentialHitsIdx.push_back(make_pair(x_p, y_p));
                             hasFreeNeighbour = true;
                         }
                     }
 
+                    // v prompt damo samo zadetke, ki imajo še proste sosede
                     if (hasFreeNeighbour) {
                         hits.push_back(make_pair(x, y));
                     }
@@ -383,10 +402,14 @@ void rankN(int rank) {
         }
 
         bool found = false;
+        string source = "rand"; // od kod je poteza: LLM, sosed ali rand
 
-        // ollamu vprašamo če obstajajo zadetki s prostimi sosedi
-        if (!hits.empty()) {
-            // prompt
+        // Ollamo vprašamo samo, če obstajajo kandidati tj. sosedi zadetkov
+        if (!potentialHitsIdx.empty()) {
+            int numCandidates = potentialHitsIdx.size() < 8 ? potentialHitsIdx.size() : 8;
+
+            // mali modeli ne znajo računati sosedov, zato kandidate izračunamo mi,
+            // model pa izbere enega
             string prompt = "You are playing Battleship on a 20x20 grid.\n";
             prompt += "x is the column (0-19), y is the row (0-19).\n";
 
@@ -396,26 +419,51 @@ void rankN(int rank) {
             }
             prompt += "\n";
 
-            prompt += "Ships are straight lines. If two hits are next to each other, continue in that direction.\n";
-            prompt += "Shoot a cell next to a hit (left, right, up or down).\n";
-            prompt += "Do not choose a cell from Hits so far, those cells are already shot.\n";
-            prompt += "Answer only with JSON: {\"x\": number, \"y\": number}\n";
+            prompt += "Cells you may shoot: ";
+            for (int i = 0; i < numCandidates; i++) {
+                prompt += "(" + to_string(potentialHitsIdx[i].first) + "," + to_string(potentialHitsIdx[i].second) + ") ";
+            }
+            prompt += "\n";
 
-            // en poskus z Ollamo; če odgovor ni veljaven, uporabimo rezervo (rand)
+            prompt += "Ships are straight lines. If two hits are next to each other, continue in that direction.\n";
+            prompt += "Choose exactly ONE cell from the list Cells you may shoot.\n";
+            prompt += "Answer only with two numbers: x y\n";
+
+            // en poskus z Ollamo
             string response = askOllama(prompt);
 
-            int x = readJsonInt(response, "x");
-            int y = readJsonInt(response, "y");
+            int x = -1;
+            int y = -1;
+            bool isInList = false;
 
-            if (isValidMove(x, y)) {
+            // odgovor sprejmemo samo, če je eden od ponujenih kandidatov
+            // mali model si včasih izmisli poljubne koordinate
+            if (readTwoNumbers(response, x, y)) {
+                for (int i = 0; i < numCandidates; i++) {
+                    if (potentialHitsIdx[i].first == x && potentialHitsIdx[i].second == y) {
+                        isInList = true;
+                    }
+                }
+            }
+
+            cout << "igralec " << rank << " AI predlog: " << x << " " << y << endl;
+
+            if (isInList) {
                 gameMove[0] = y;
                 gameMove[1] = x;
-                found = true;
+                source = "LLM";
+            } else {
+                // rezerva 1: model ni izbral s seznama -> naključen sosed zadetka
+                int r = rand() % numCandidates;
+                gameMove[0] = potentialHitsIdx[r].second;
+                gameMove[1] = potentialHitsIdx[r].first;
+                source = "sosed";
             }
+            found = true;
         }
 
+        // rezerva 2: ni kandidatov -> naključno prosto polje
         if (!found) {
-            // rezerva za ollamu
             do {
                 gameMove[0] = rand() % AREA_SIZE_Y;
                 gameMove[1] = rand() % AREA_SIZE_X;
@@ -426,9 +474,9 @@ void rankN(int rank) {
 
         int result;
         MPI_Recv(&result, 1, MPI_INT, 0, MPI_ANY_TAG, MPI_COMM_WORLD, &status);
-        cout << "igralec " << rank << " [" << (found ? "LLM" : "rand") << "]: ("
-                << gameMove[1] << ", " << gameMove[0] << ") "
-                << (result > 0 ? "zadetek" : "zgrešeno") << endl;
+        cout << "igralec " << rank << " [" << source << "]: ("
+             << gameMove[1] << ", " << gameMove[0] << ") "
+             << (result > 0 ? "zadetek" : "zgrešeno") << endl;
     }
 }
 
@@ -466,7 +514,6 @@ int main(int argc, char *argv[]) {
     MPI_Finalize();
     return 0;
 }
-
 EOF
 
 zagon() {
@@ -521,10 +568,8 @@ RUN adduser -D jelena && echo 'jelena:*' | chpasswd -e
 # kot public/ v PHP ali /var/www/html v Apache, browser vidi samo to mapo
 RUN mkdir -p /home/jelena/www && chown jelena:jelena /home/jelena/www
 
-# iz gemma3:270m naredimo svoj model "battleship" z omejitvami:
-# num_predict 40 - največ 40 tokenov odgovora (da model ne generira v nedogled)
-# num_thread 4 - igralci igrajo po vrsti, zato hkrati računa le en model; 4 jedra so dovolj in ne zasedejo celega VM-a
-RUN ollama serve & sleep 5 && ollama pull gemma3:270m && printf 'FROM gemma3:270m\nPARAMETER num_predict 40\nPARAMETER num_thread 4\n' > /tmp/Modelfile && ollama create battleship -f /tmp/Modelfile && kill $!
+# iz qwen2.5:1.5b naredimo svoj model "battleship" z omejitvami (num_predict 10, num_thread 3)
+RUN ollama serve & sleep 5 && ollama pull qwen2.5:1.5b && printf 'FROM qwen2.5:1.5b\nPARAMETER num_predict 10\nPARAMETER num_thread 3\n' > /tmp/Modelfile && ollama create battleship -f /tmp/Modelfile && kill $!
 
 # n04.cpp kodo kopiramo v docker image
 COPY n04.cpp /home/jelena/n04.cpp
@@ -628,17 +673,22 @@ EOF
 	# -h home directory
 	docker exec n0-container httpd -h /home/jelena/www
 	
-	# v vsakem igralcu (n1 ... n(N-1)) zaženemo strežnik Ollama v ozadju;
-	# ukaz "ollama run" v igralcu se poveže nanj (localhost)
-	# -d: docker exec se ne čaka, ukaz teče v ozadju
-	# https://docs.docker.com/reference/cli/docker/container/exec/
+	# v vsakem igralcu zaženemo strežnik Ollama v ozadju
+	# OLLAMA_KEEP_ALIVE=-1: naložen model ostane v pomnilniku (privzeto se odstrani po 5 min)
 	for (( i=1; i < N; ++i ))
 	do
-		docker exec -d "n${i}-container" ollama serve
+		docker exec -d -e OLLAMA_KEEP_ALIVE=-1 "n${i}-container" ollama serve
 	done
 
 	# počakamo, da se strežniki zaženejo
 	sleep 5
+
+	# ogrevanje: model naložimo v pomnilnik pred igro,
+	# da prvi klic med igro ne porabi časa za nalaganje
+	for (( i=1; i < N; ++i ))
+	do
+		docker exec "n${i}-container" ollama run battleship 'Answer only with two numbers: 1 1'
+	done
 
 	# seznam vsebnikov za mpiexec -H 
 	# vključimo tudi n0, ker tam teče rank 0,
